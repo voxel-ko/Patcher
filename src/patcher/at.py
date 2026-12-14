@@ -34,7 +34,7 @@ class At:
         INVOKE = auto()
         """Inject code before or after when the function defined with 'target' is called, affected by ordinal and shift. If no shift is given, it will replace the function call."""
 
-    value: Value
+    value: Value | None = None
     target: Callable | str | None = None
     ordinal: int | None = None
     """When a value has multiple positions that it can inject into, ordinal can be used to specify which. If none is given, all positions will be injected into. Zero-indexed."""

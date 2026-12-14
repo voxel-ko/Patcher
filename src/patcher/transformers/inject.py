@@ -4,7 +4,7 @@ from ..at import At
 from ..visitors import ReturnSearcher, FunctionNameSearcher
 from ..helpers import get_ast
 
-class Patcher(NodeTransformer):
+class Injector(NodeTransformer):
     def __init__(self, injected_nodes, position: At):
         self.injected_nodes = getattr(getattr(injected_nodes, "body")[0], "body")
         self.position: At = position
@@ -78,7 +78,7 @@ def inject(method: Callable[P, R], at: At) -> Callable[[Callable[P, R]], None]:
         injected_code_ast = get_ast(func)
         original_code_ast = get_ast(method)
 
-        patched_code_ast = Patcher(injected_code_ast, at).visit(original_code_ast)
+        patched_code_ast = Injector(injected_code_ast, at).visit(original_code_ast)
         patched_code_ast = fix_missing_locations(patched_code_ast)
 
         # https://stackoverflow.com/q/7061225
