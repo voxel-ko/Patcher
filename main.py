@@ -8,6 +8,11 @@ class test:
     def hello(self):
         return "hello world test"
 
+    def unused(self):
+        print("how did you", end="")
+
+        print(" call me?")
+
 def main():
     print(hello("world"))
     print(test().hello())

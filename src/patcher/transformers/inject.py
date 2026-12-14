@@ -1,48 +1,10 @@
-import inspect
-import textwrap
-from ast import Return, AST, FunctionDef
-from enum import Enum
-from inspect import getsource
-from symtable import Function
-from typing import Callable, Any
-import re
-import ast
+from ast import NodeTransformer, Expr, Return, FunctionDef, Call, fix_missing_locations
+from typing import Callable, ParamSpec, TypeVar, Any
+from ..at import At
+from ..visitors import ReturnSearcher, FunctionNameSearcher
+from ..helpers import get_ast
 
-patches = {}
-
-def get_ast(func: Callable):
-    if hasattr(func, "_ast"):
-        return func._ast
-
-    func_str = getsource(func)
-    func_str = textwrap.dedent(func_str)
-    return ast.parse(func_str)
-
-class FunctionNameSearcher(ast.NodeVisitor):
-    def __init__(self):
-        self.function_names = []
-
-    def visit_FunctionDef(self, node: FunctionDef) -> Any:
-        self.function_names.append(node.name)
-
-    def visit(self, node: AST) -> Any:
-        super().visit(node)
-        if len(self.function_names) == 1:
-            return self.function_names[0]
-        return self.function_names
-
-class ReturnSearcher(ast.NodeVisitor):
-    def __init__(self):
-        self.return_count = 0
-
-    def visit_Return(self, node: Return) -> Any:
-        self.return_count += 1
-
-    def visit(self, node):
-        super().visit(node)
-        return self.return_count
-
-class Patcher(ast.NodeTransformer):
+class Patcher(NodeTransformer):
     def __init__(self, injected_nodes, position: At):
         self.injected_nodes = getattr(getattr(injected_nodes, "body")[0], "body")
         self.position: At = position
@@ -50,39 +12,52 @@ class Patcher(ast.NodeTransformer):
         self.current_return = 0
         self.number_of_returns = 0 # Set later in __init__()
 
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> Any:
+        self.current_ordinal = -1 # -1 Because it increments before checking
+
+    def visit_FunctionDef(self, node: FunctionDef) -> Any:
         self.number_of_returns = ReturnSearcher().visit(node)
-        if self.position != At.HEAD:
+        if self.position.value != At.Value.HEAD:
             return super().generic_visit(node)
 
         node.body = self.injected_nodes + node.body
         return node
 
+    def visit_Expr(self, node: Expr) -> Any:
+        if self.position.value != At.Value.INVOKE or not isinstance(node.value, Call):
+            return super().generic_visit(node)
+
+        func_name = getattr(node.value.func, "id")
+
+        if func_name != self.position.target.__name__:
+            return super().generic_visit(node)
+
+        self.current_ordinal += 1
+
+        if self.current_ordinal == self.position.ordinal:
+            if self.position.shift == At.Shift.BEFORE:
+                return self.injected_nodes + [node]
+            else:
+                return [node] + self.injected_nodes
+
+        return super().generic_visit(node)
+
     def visit_Return(self, node: Return) -> Any:
         self.current_return += 1
 
-        match self.position:
-            case At.HEAD:
-                return super().generic_visit(node)
-            case At.BEFORE_RETURN:
+        match self.position.value:
+            case At.Value.BEFORE_RETURN:
                 return self.injected_nodes + [node]
-            case At.TAIL:
+            case At.Value.TAIL:
                 if self.current_return != self.number_of_returns:
                     return super().generic_visit(node)
 
                 return self.injected_nodes + [node]
+            case _:
+                return super().generic_visit(node)
 
-class At(Enum):
-    """
-    HEAD          -> After function definition - end of function
-    TAIL          -> Before last return - end of function
-    BEFORE_RETURN -> Before every return
-    """
-    HEAD = "HEAD"
-    TAIL = "TAIL"
-    BEFORE_RETURN = "BEFORE_RETURN"
-
-def inject(method: Callable, at: At):
+P = ParamSpec("P")
+R = TypeVar("R")
+def inject(method: Callable[P, R], at: At) -> Callable[[Callable[P, R]], None]:
     """
     Injects the code from this function into a selected method
     :param method: The method to inject code into
@@ -96,9 +71,7 @@ def inject(method: Callable, at: At):
 
     if at is None:
         raise ValueError("at arg on @inject() cannot be None")
-    try:
-        at = At(at)
-    except ValueError:
+    if not isinstance(at, At):
         raise ValueError("at arg on @inject() is not an actual injection spot")
 
     def decorator(func):
@@ -106,13 +79,14 @@ def inject(method: Callable, at: At):
         original_code_ast = get_ast(method)
 
         patched_code_ast = Patcher(injected_code_ast, at).visit(original_code_ast)
-        patched_code_ast = ast.fix_missing_locations(patched_code_ast)
+        patched_code_ast = fix_missing_locations(patched_code_ast)
 
         # https://stackoverflow.com/q/7061225
         compiled = compile(patched_code_ast, "<string>", "exec")
 
+        global_scope = getattr(method, "__globals__")
         local_scope = {}
-        exec(compiled, globals=method.__globals__, locals=local_scope)
+        exec(compiled, globals=global_scope, locals=local_scope)
 
         function_name = FunctionNameSearcher().visit(patched_code_ast)
 

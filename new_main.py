@@ -1,17 +1,23 @@
 import main
-from patch import inject, At
+from src.patcher import inject, At
+from patcher import inject, At
 
-@inject(main.hello, At.HEAD)
+@inject(main.hello, At(At.Value.HEAD))
 def hi(string):
     string = "freddy"
 
-@inject(main.hello, At.BEFORE_RETURN)
+@inject(main.hello, At(At.Value.BEFORE_RETURN))
 def test(string):
     return " ".join(["hello", string])
 
-@inject(main.test.hello, At.BEFORE_RETURN)
+@inject(main.test.hello, At(At.Value.BEFORE_RETURN))
 def test1(self):
+    self.unused()
     return "hi"
+
+@inject(main.test.unused, At(At.Value.INVOKE, target=print, shift=At.Shift.BEFORE, ordinal=0))
+def test2(self):
+    print("haha i got here")
 
 if __name__ == "__main__":
     main.main()
