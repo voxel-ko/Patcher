@@ -23,10 +23,16 @@ def injections():
 def redirections():
     @redirect(main.main, At(target=print))
     def new_print(value):
-        main.main()
+        print("test test test", value)
+
+def overwrittions():
+    @overwrite(main.main)
+    def new_main():
+        print("hi")
 
 if __name__ == "__main__":
     #injections()
-    redirections()
+    #redirections()
+    overwrittions()
 
     main.main()

@@ -1,5 +1,6 @@
 from typing import Any, List
-from ast import NodeVisitor, FunctionDef, AST, Return
+from ast import NodeVisitor, FunctionDef, AST, Return, arg, arguments
+
 
 class FunctionNameSearcher(NodeVisitor):
     """
@@ -32,3 +33,14 @@ class ReturnSearcher(NodeVisitor):
     def visit(self, node) -> int:
         super().visit(node)
         return self.return_count
+
+class BodyLengthChecker(NodeVisitor):
+    def __init__(self):
+        self.body_length = 0
+
+    def visit_FunctionDef(self, node: FunctionDef) -> Any:
+        self.body_length += len(node.body)
+
+    def visit(self, node) -> int:
+        super().visit(node)
+        return self.body_length

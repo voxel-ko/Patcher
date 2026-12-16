@@ -14,18 +14,44 @@
 #>testing 123
 import ast
 from ast import NodeTransformer, Call, Name, fix_missing_locations, Load
-from typing import ParamSpec, TypeVar, Callable
+from typing import ParamSpec, TypeVar, Callable, Any
 from ..at import At
-from ..helpers import get_ast
+from ..helpers import get_ast, compile_ast
 from ..visitors import FunctionNameSearcher
 
 
 class Redirector(NodeTransformer):
-    pass
+    PATCH_PREFIX = "__redirected_patch__"
+    def __init__(self, redirected_nodes, position: At):
+        self.redirected_nodes = redirected_nodes
+        self.position = position
+
+        self.target_func_name = position.target.__name__
+        self.redirected_func_name = FunctionNameSearcher().visit(redirected_nodes)
+        self.redirected_func_name = f"{Redirector.PATCH_PREFIX}.{self.redirected_func_name}"
+
+        self.current_ordinal = -1
+        """Ordinal is increased before being checked, requiring it to start at -1"""
+
+    def visit_Call(self, node: Call) -> Any:
+        node_function = node.func
+        node_function_name = getattr(node_function, "id", None)
+
+        self.current_ordinal += 1
+
+        if node_function_name != self.target_func_name:
+            return node
+
+        if self.current_ordinal != self.position.ordinal and self.position.ordinal is not None:
+            return node
+
+        setattr(node_function, "id", self.redirected_func_name)
+
+        return node
 
 P = ParamSpec("P")
 R = TypeVar("R")
-def redirect(method: Callable[P, R], at: At) -> Callable[[Callable[P, R]], None]:
+def redirect(method: Callable[P, R], at: At):
     if method is None:
         raise ValueError("method arg on @redirect() cannot be None")
     if not callable(method):
@@ -37,6 +63,18 @@ def redirect(method: Callable[P, R], at: At) -> Callable[[Callable[P, R]], None]
         raise ValueError("at arg on @redirect() is not an actual injection spot")
 
     def decorator(func):
-        pass
+        redirected_func_ast = get_ast(func)
+        original_func_ast = get_ast(method)
+
+        patched_func_ast = Redirector(redirected_func_ast, at).visit(original_func_ast)
+        patched_func_ast = fix_missing_locations(patched_func_ast)
+
+        new_func = compile_ast(patched_func_ast, method)
+        method.__globals__[f"{Redirector.PATCH_PREFIX}.{func.__name__}"] = func
+        # Function object is required to be added to methods scope
+        # Redirector.PATCH_PREFIX is used to avoid overwriting any pre-existing functions
+
+        method.__code__ = new_func.__code__
+        method._ast = patched_func_ast
 
     return decorator

@@ -2,7 +2,7 @@ from ast import NodeTransformer, Expr, Return, FunctionDef, Call, fix_missing_lo
 from typing import Callable, ParamSpec, TypeVar, Any
 from ..at import At
 from ..visitors import ReturnSearcher, FunctionNameSearcher
-from ..helpers import get_ast
+from ..helpers import get_ast, compile_ast
 
 class Injector(NodeTransformer):
     def __init__(self, injected_nodes, position: At):
@@ -33,7 +33,7 @@ class Injector(NodeTransformer):
 
         self.current_ordinal += 1
 
-        if self.current_ordinal == self.position.ordinal:
+        if self.current_ordinal != self.position.ordinal and self.position.ordinal is not None:
             if self.position.shift == At.Shift.BEFORE:
                 return self.injected_nodes + [node]
             else:
@@ -78,20 +78,12 @@ def inject(method: Callable[P, R], at: At) -> Callable[[Callable[P, R]], None]:
         injected_code_ast = get_ast(func)
         original_code_ast = get_ast(method)
 
-        patched_code_ast = Injector(injected_code_ast, at).visit(original_code_ast)
-        patched_code_ast = fix_missing_locations(patched_code_ast)
+        patched_func_ast = Injector(injected_code_ast, at).visit(original_code_ast)
+        patched_func_ast = fix_missing_locations(patched_func_ast)
 
-        # https://stackoverflow.com/q/7061225
-        compiled = compile(patched_code_ast, "<string>", "exec")
+        new_func = compile_ast(patched_func_ast, method)
 
-        global_scope = getattr(method, "__globals__")
-        local_scope = {}
-        exec(compiled, globals=global_scope, locals=local_scope)
-
-        function_name = FunctionNameSearcher().visit(patched_code_ast)
-
-        new_func = local_scope[function_name]
         method.__code__ = new_func.__code__
-        method._ast = patched_code_ast
+        method._ast = patched_func_ast
 
     return decorator
