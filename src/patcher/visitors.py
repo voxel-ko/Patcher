@@ -1,5 +1,5 @@
+from ast import NodeVisitor, FunctionDef, AST, Return
 from typing import Any, List
-from ast import NodeVisitor, FunctionDef, AST, Return, arg, arguments
 
 
 class FunctionNameSearcher(NodeVisitor):

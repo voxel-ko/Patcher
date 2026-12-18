@@ -1,7 +1,8 @@
 from typing import Callable, List
-from ..transformers.inject import Injector
-from ..transformers.redirect import Redirector
-from ..transformers.overwrite import Overwriter
+
+from patcher.transformers import Injector, Redirector, Overwriter
+
+__all__ = ["get_injects", "get_redirects", "get_overwrite"]
 
 def get_injects(func: Callable) -> List[Injector]:
     return NotImplemented

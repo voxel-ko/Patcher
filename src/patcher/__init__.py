@@ -1,6 +1,7 @@
 from .at import At
-from .visitors import *
+from .transformers import inject, redirect, overwrite
+from .visitors import BodyLengthChecker, ReturnSearcher, FunctionNameSearcher
 
-from .transformers.inject import inject
-from .transformers.redirect import redirect
-from .transformers.overwrite import overwrite
+__all__ = ["inject", "redirect", "overwrite",
+           "At",
+           "BodyLengthChecker", "ReturnSearcher", "FunctionNameSearcher"]

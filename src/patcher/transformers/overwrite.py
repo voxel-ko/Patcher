@@ -3,10 +3,12 @@
 # From() and To() would be the start and ends of the slice and would use normal At() variables
 from ast import NodeTransformer, fix_missing_locations, AST, FunctionDef, arguments, Module
 from types import NoneType
-from typing import ParamSpec, TypeVar, Callable, List, Any, Sequence
-from ..at import At
-from ..helpers import get_ast, compile_ast
-from ..visitors import BodyLengthChecker
+from typing import ParamSpec, TypeVar, Callable, Any, Sequence
+
+from patcher.at import At
+from patcher.helpers import get_ast, compile_ast
+from patcher.visitors import BodyLengthChecker
+
 
 class Overwriter(NodeTransformer):
     def __init__(self, overwritten_nodes, position: At | None = None, slice = None):

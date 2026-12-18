@@ -1,8 +1,10 @@
 from ast import NodeTransformer, Expr, Return, FunctionDef, Call, fix_missing_locations
 from typing import Callable, ParamSpec, TypeVar, Any
-from ..at import At
-from ..visitors import ReturnSearcher, FunctionNameSearcher
-from ..helpers import get_ast, compile_ast
+
+from patcher.at import At
+from patcher.helpers import get_ast, compile_ast
+from patcher.visitors import ReturnSearcher
+
 
 class Injector(NodeTransformer):
     def __init__(self, injected_nodes, position: At):

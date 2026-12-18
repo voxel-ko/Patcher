@@ -1,8 +1,10 @@
+import ast
 import textwrap
 from inspect import getsource
-import ast
 from typing import Callable, Any
-from ..visitors import FunctionNameSearcher
+
+from patcher.visitors import FunctionNameSearcher
+
 
 def get_ast(func: Callable):
     if hasattr(func, "_ast"):

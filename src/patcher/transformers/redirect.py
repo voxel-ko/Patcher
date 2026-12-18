@@ -12,12 +12,12 @@
 #
 # original("testing")
 #>testing 123
-import ast
-from ast import NodeTransformer, Call, Name, fix_missing_locations, Load
+from ast import NodeTransformer, Call, fix_missing_locations
 from typing import ParamSpec, TypeVar, Callable, Any
-from ..at import At
-from ..helpers import get_ast, compile_ast
-from ..visitors import FunctionNameSearcher
+
+from patcher.at import At
+from patcher.helpers import get_ast, compile_ast
+from patcher.visitors import FunctionNameSearcher
 
 
 class Redirector(NodeTransformer):
