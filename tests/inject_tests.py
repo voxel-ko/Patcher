@@ -45,11 +45,29 @@ def test_before_return():
     assert is_even(5) is True
     assert is_even(4) is False
 
-def test_invoke_no_shift():
-    pass
+def test_invoke_left_shift(capsys):
+    def print_time():
+        time = "12:00 PM"
+        print(time)
 
-def test_invoke_left_shift():
-    pass
+    print_time()
+
+    captured = capsys.readouterr()
+
+    assert captured.out == "12:00 PM\n"
+
+    @inject(print_time, At(At.Value.INVOKE, target=print, shift=At.Shift.BEFORE))
+    def special_header():
+        print("=-=[ The current time is ]=-=")
+
+    print_time()
+
+    captured = capsys.readouterr()
+
+    assert captured.out == "=-=[ The current time is ]=-=\n12:00 PM\n"
 
 def test_invoke_right_shift():
+    pass
+
+def test_invoke_ordinal():
     pass
