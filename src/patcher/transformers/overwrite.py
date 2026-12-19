@@ -1,78 +1,132 @@
 # overwrite is where you delete the entire function code and replace it with another function
 # this would add in a slice option to At() which would allow you to only work with specific parts of a function
 # From() and To() would be the start and ends of the slice and would use normal At() variables
-from ast import NodeTransformer, fix_missing_locations, AST, FunctionDef, arguments, Module
+from ast import NodeTransformer, fix_missing_locations, Return, Assign, stmt, AST, Call, FunctionDef, arguments, Module
 from types import NoneType
 from typing import ParamSpec, TypeVar, Callable, Any, Sequence
 
 from patcher.at import At
+from patcher.slice import Slice
 from patcher.helpers import get_ast, compile_ast
-from patcher.visitors import BodyLengthChecker
 
 
 class Overwriter(NodeTransformer):
-    def __init__(self, overwritten_nodes, position: At | None = None, slice = None):
+    def __init__(self, overwritten_nodes, slice: Slice | None = None):
         self.overwritten_nodes: Module = overwritten_nodes
-        self.position = position or At()
-        self.slice = slice #TODO: Add slice
+        self.slice = slice or Slice(At(At.Value.HEAD), At(At.Value.TAIL))
 
-        self.inside_function = False
-        self.within_slice = True
-        self.body_length = None # Set later
-        self.current_body_index = -1 # Increased before checking, requiring -1
+        self.within_slice = False
+        # TODO: Error if slice starts at TAIL
 
-        if slice is not None:
-            self.within_slice = False
+    def visit_Module(self, node: Module) -> Any:
+        if self.slice.start.value == At.Value.HEAD:
+            self.within_slice = True
 
-    def visit(self, node: AST) -> Any:
-        if self.body_length is None:
-            self.body_length = BodyLengthChecker().visit(node)
+        function_node: FunctionDef = node.body[0]
+        function_body = function_node.body
 
-        return self.generic_visit(node)
+        overwritten_func: FunctionDef = self.overwritten_nodes.body[0]
+        overwritten_body = overwritten_func.body
 
-    def generic_visit(self, node: AST):
-        if isinstance(node, FunctionDef):
-            self.inside_function = True
-            return super().generic_visit(node)
-
-        if not self.inside_function:
-            return super().generic_visit(node)
-
-        if isinstance(node, arguments):
-            # Skip arguments as those shouldn't be overwritten as it would just break functions
+        modified: AST | None = self.generic_visit(node)
+        if modified is None:
+            function_node.body = overwritten_body
             return node
 
-        # Works by deleting everything within slice
-        # At end of slice, replace with overwritten nodes
-        if not self.within_slice:
+        modified_func = modified.body[0]
+
+        modified_func.body = modified_func.body + overwritten_body
+
+        return node
+
+    def generic_visit(self, node: AST) -> AST | None:
+        if not isinstance(node, stmt) or isinstance(node, FunctionDef):
             return super().generic_visit(node)
 
-        self.current_body_index += 1
+        if not self.within_slice:
+            if self.matches_start(node):
+                self.within_slice = True
 
-        # Check if at end of function
-        if self.current_body_index + 1 == self.body_length:
-            overwritten_func_def_node: FunctionDef = self.overwritten_nodes.body[0]
-            overwritten_func_body: Sequence[AST] = overwritten_func_def_node.body
-            return overwritten_func_body
+        if self.within_slice:
+            if self.matches_end(node):
+                self.within_slice = False
 
-        return None
+            return None
+
+        return super().generic_visit(node)
+
+    def matches_start(self, node: AST) -> bool:
+        start = self.slice.start
+
+        match start.value:
+            case At.Value.INVOKE:
+                if not isinstance(node, Assign):
+                    # No clue why PyCharm says this is unreachable when it is
+                    return False
+
+                call_func = getattr(node.value, "func", None)
+                call_name = getattr(call_func, "id", None)
+
+                target_func = start.target
+                target_name = target_func.__name__
+
+                if target_name == call_name:
+                    return True
+
+                return False
+            case At.Value.BEFORE_RETURN:
+                if isinstance(node, Return):
+                    return True
+
+                return False
+
+        return False
+
+    def matches_end(self, node: AST) -> bool:
+        end = self.slice.end
+
+        match end.value:
+            case At.Value.INVOKE:
+                if not isinstance(node, Assign):
+                    # No clue why PyCharm says this is unreachable when it is
+                    return False
+
+                call_func = getattr(node.value, "func", None)
+                call_name = getattr(call_func, "id", None)
+
+                target_func = end.target
+                target_name = target_func.__name__
+
+                if target_name == call_name:
+                    return True
+
+                return False
+            case At.Value.BEFORE_RETURN:
+                if isinstance(node, Return):
+                    return True
+
+                return False
+            case At.Value.TAIL:
+                pass
+
+        return False
 
 P = ParamSpec("P")
 R = TypeVar("R")
-def overwrite(method: Callable[P, R], at: At | None = None) -> Callable[[Callable[P, R]], None]:
+def overwrite(method: Callable[P, R], slice: Slice | None = None) -> Callable[[Callable[P, R]], None]:
     if method is None:
         raise ValueError("method arg on @overwrite() cannot be None")
     if not callable(method):
         raise ValueError("method arg on @overwrite() must be a function")
 
-    if not isinstance(at, (At, NoneType)):
-        raise ValueError("at arg on @overwrite() is not an actual injection spot")
+    if not isinstance(slice, (Slice, NoneType)):
+        raise ValueError("slice arg on @overwrite() is not an actual injection spot")
     
     def decorator(func):
         overwritten_func_ast = get_ast(func)
         original_func_ast = get_ast(method)
 
-        patched_func_ast = Overwriter(overwritten_func_ast, at).visit(original_func_ast)
+        patched_func_ast = Overwriter(overwritten_func_ast, slice).visit(original_func_ast)
         patched_func_ast = fix_missing_locations(patched_func_ast)
 
         new_func = compile_ast(patched_func_ast, method)
