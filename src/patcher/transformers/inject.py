@@ -23,23 +23,26 @@ class Injector(NodeTransformer):
         return node
 
     def visit_Expr(self, node: Expr) -> Any:
-        if self.position.value != At.Value.INVOKE or not isinstance(node.value, Call):
+        if (self.position.value != At.Value.INVOKE or
+                not isinstance(node.value, Call)):
             return super().generic_visit(node)
 
-        func_name = getattr(node.value.func, "id")
+        func_name = getattr(node.value.func, "id", None)
 
         if func_name != self.position.target.__name__:
             return super().generic_visit(node)
 
         self.current_ordinal += 1
 
-        if self.current_ordinal != self.position.ordinal and self.position.ordinal is not None:
-            if self.position.shift == At.Shift.BEFORE:
-                return self.injected_nodes + [node]
-            else:
-                return [node] + self.injected_nodes
+        if (self.position.ordinal is not None and
+            self.current_ordinal != self.position.ordinal):
+            return super().generic_visit(node)
 
-        return super().generic_visit(node)
+        match self.position.shift:
+            case At.Shift.BEFORE:
+                return self.injected_nodes + [node]
+            case At.Shift.AFTER:
+                return [node] + self.injected_nodes
 
     def visit_Return(self, node: Return) -> Any:
         self.current_return += 1
