@@ -28,7 +28,7 @@ class Overwriter(NodeTransformer):
         overwritten_func: FunctionDef = self.overwritten_nodes.body[0]
         overwritten_body = overwritten_func.body
 
-        modified: Module | None = self.generic_visit(node)
+        modified: AST | None = self.generic_visit(node)
         if modified is None:
             function_node.body = overwritten_body
             return node
@@ -40,7 +40,7 @@ class Overwriter(NodeTransformer):
         return node
 
     def generic_visit(self, node: AST) -> AST | None:
-        if not isinstance(node, stmt):
+        if not isinstance(node, stmt) or isinstance(node, FunctionDef):
             return super().generic_visit(node)
 
         if not self.within_slice:
