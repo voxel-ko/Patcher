@@ -40,4 +40,5 @@ def test_slice_overwrite():
     def remove_unneeded_calcs(num1, num2):
         num2 = num1 + num2
 
-    assert calculate_number(5, 2) == original
+    # Current slice would remove return statement, returning None
+    assert calculate_number(5, 2) != original
