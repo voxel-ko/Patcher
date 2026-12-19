@@ -34,8 +34,8 @@ def test_slice_overwrite():
     original = calculate_number(5, 2)
 
     @overwrite(calculate_number, Slice(
-        from=At(At.Value.HEAD),
-        to=At(At.Value.TAIL))
+        start=At(At.Value.HEAD),
+        end=At(At.Value.TAIL))
     )
     def remove_unneeded_calcs(num1, num2):
         num2 = num1 + num2
