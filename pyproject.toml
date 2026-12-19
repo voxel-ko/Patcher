@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "patcher"
+description = "A monkeypatching Python library made to mimic SpongePowered Mixins"
+readme = "README.md"
+
+dynamic = ["version"]
+requires-python = ">=3.14.10"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.hooks.vcs]
+version-file = "_version.py"

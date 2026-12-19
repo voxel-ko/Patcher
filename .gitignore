@@ -4,3 +4,6 @@ __pycache__/
 *$py.class
 
 .idea/
+
+# hatch-vcs creates this file to turn a vcs tag into a version
+_version.py
