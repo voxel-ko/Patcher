@@ -42,3 +42,21 @@ def test_slice_overwrite():
 
     # Current slice would remove return statement, returning None
     assert calculate_number(5, 2) != original
+
+def test_slice_overwrite_invoke_return():
+    def calculate(value: int) -> int:
+        value += 10
+        value = abs(value)
+        value *= 2
+        return value
+
+    original = calculate(10)
+
+    @overwrite(calculate, Slice(
+        At(At.Value.INVOKE, target=abs),
+        At(At.Value.BEFORE_RETURN)
+    ))
+    def calculate_slice(value: int):
+        return value
+
+    assert calculate(10) < original
