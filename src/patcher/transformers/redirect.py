@@ -22,6 +22,8 @@ from patcher.visitors import FunctionNameSearcher
 
 class Redirector(NodeTransformer):
     PATCH_PREFIX = "__redirected_patch__"
+    """Used to ensure that redirected functions patched onto a function don't overwrite any pre-existing functions."""
+
     def __init__(self, redirected_nodes, position: At):
         self.redirected_nodes = redirected_nodes
         self.position = position
