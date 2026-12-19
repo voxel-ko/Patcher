@@ -16,6 +16,12 @@ class Injector(NodeTransformer):
 
     def visit_FunctionDef(self, node: FunctionDef) -> Any:
         self.number_of_returns = ReturnSearcher().visit(node)
+
+        if (self.position.value == At.Value.TAIL and
+            self.number_of_returns == 0):
+            node.body = node.body + self.injected_nodes
+            return node
+
         if self.position.value != At.Value.HEAD:
             return super().generic_visit(node)
 
