@@ -46,12 +46,23 @@ class Injector(NodeTransformer):
 
         match self.position.value:
             case At.Value.BEFORE_RETURN:
-                return self.injected_nodes + [node]
+                self.current_ordinal += 1
+                if self.position.ordinal == self.current_ordinal:
+                    if isinstance(self.injected_nodes[-1], Return):
+                        # If the last statement in the injected nodes is a return statement,
+                        # don't add the original one as it will never run and will mess up
+                        # future ordinal injects
+
+                        return self.injected_nodes
+
+                    return self.injected_nodes + [node]
+
+                return super().generic_visit(node)
             case At.Value.TAIL:
                 if self.current_return != self.number_of_returns:
                     return super().generic_visit(node)
 
-                return self.injected_nodes + [node]
+                return self.injected_nodes
             case _:
                 return super().generic_visit(node)
 
